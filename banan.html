@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Банан & Сахзам: Эволюция</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f0c1b, #15102a, #06020f);
+            --yellow: #ffd700;
+            --cyan: #00ffcc;
+            --text-color: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #0f0c1b;
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+
+        /* --- ИСПРАВЛЕННАЯ АНИМАЦИЯ ФОНА --- */
+        @keyframes floatAnimation {
+            0% {
+                transform: translateY(110vh) rotate(0deg);
+                opacity: 0;
+            }
+            10% { opacity: 0.18; }
+            90% { opacity: 0.18; }
+            100% {
+                transform: translateY(-20vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            z-index: 1;
+            white-space: nowrap;
+            color: #ffffff;
+            font-weight: bold;
+            animation: floatAnimation linear forwards;
+        }
+
+        /* --- ВЕРХНЯЯ ПАНЕЛЬ --- */
+        .header {
+            z-index: 10;
+            padding: 20px;
+            display: flex;
+            justify-content: space-around;
+            background: rgba(15, 12, 27, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .score-box {
+            text-align: center;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .score-box span {
+            display: block;
+            font-size: 2rem;
+            font-weight: 800;
+            margin-top: 5px;
+        }
+
+        .score-box.banana span { color: var(--yellow); text-shadow: 0 0 10px rgba(255, 215, 0, 0.3); }
+        .score-box.sahzam span { color: var(--cyan); text-shadow: 0 0 10px rgba(0, 255, 204, 0.3); }
+        
+        .p-income {
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        /* --- КОНТЕНТ ТАБОВ --- */
+        .tab-content {
+            z-index: 5;
+            flex: 1;
+            display: none; /* Переключается через JS */
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            padding-bottom: 100px;
+        }
+
+        .tab-content.active {
+            display: flex;
+        }
+
+        /* КЛИКЕР */
+        .clicker-area {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-evenly;
+        }
+
+        .clicker-btn {
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 70%);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            width: 170px;
+            height: 170px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 5rem;
+            cursor: pointer;
+            transition: transform 0.05s;
+        }
+
+        .clicker-btn:active { transform: scale(0.93); }
+        .clicker-btn.banana { border-color: var(--yellow); box-shadow: 0 0 30px rgba(255, 215, 0, 0.1); }
+        .clicker-btn.sahzam { border-color: var(--cyan); box-shadow: 0 0 30px rgba(0, 255, 204, 0.1); }
+
+        /* МАГАЗИН */
+        .shop-header {
+            font-size: 1.4rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #fff;
+        }
+
+        .upgrade-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .upgrade-info { display: flex; flex-direction: column; gap: 4px; }
+        .upgrade-name { font-weight: bold; font-size: 1rem; }
+        .upgrade-desc { font-size: 0.8rem; color: rgba(255, 255, 255, 0.6); }
+        .upgrade-lvl { font-size: 0.75rem; color: var(--cyan); font-weight: bold; }
+
+        .upgrade-buy-btn {
+            background: linear-gradient(135deg, #ffd700, #ffa500);
+            color: #000;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 0.85rem;
+            border: none;
+            cursor: pointer;
+        }
+
+        .upgrade-card.disabled { opacity: 0.5; }
+        .upgrade-card.disabled .upgrade-buy-btn { background: #444; color: #888; cursor: not-allowed; }
+
+        /* --- НИЖНЯЯ НАВИГАЦИЯ --- */
+        .nav-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            background: rgba(15, 12, 27, 0.9);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 100;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .nav-item.active { color: var(--yellow); }
+        .nav-icon { font-size: 1.2rem; margin-bottom: 2px; }
+
+        .author-credits {
+            position: absolute; bottom: 80px; width: 100%;
+            text-align: center; font-size: 0.6rem;
+            color: rgba(255, 255, 255, 0.2); z-index: 90;
+        }
+
+        /* ЦИФРЫ ПРИ КЛИКЕ */
+        .click-effect {
+            position: absolute; font-size: 1.5rem; font-weight: 900;
+            pointer-events: none; animation: fadeUpPop 0.6s ease-out forwards; z-index: 200;
+        }
+        @keyframes fadeUpPop {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; }
+            100% { transform: translate(-50%, -150%) scale(1.2); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="score-box banana">Бананы<span id="score-banana">0</span><div class="p-income" id="banana-cps">+0/сек</div></div>
+        <div class="score-box sahzam">Сахзамы<span id="score-sahzam">0</span><div class="p-income" id="sahzam-cps">+0/сек</div></div>
+    </div>
+
+    <div id="tab-game" class="tab-content active">
+        <div class="clicker-area">
+            <div class="clicker-btn banana" id="btn-banana">🍌</div>
+            <div class="clicker-btn sahzam" id="btn-sahzam">🧊</div>
+        </div>
+    </div>
+
+    <div id="tab-shop" class="tab-content">
+        <div class="shop-header">Магазин Эволюции</div>
+        <div id="upgrades-list"></div>
+    </div>
+
+    <div class="author-credits">dev by shveccia</div>
+
+    <div class="nav-bar">
+        <div class="nav-item active" id="nav-game"><div class="nav-icon">🎮</div>Кликер</div>
+        <div class="nav-item" id="nav-shop"><div class="nav-icon">🚀</div>Прокачка</div>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp
+        let tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.expand();
+            tg.ready();
+        }
+
+        // Состояние игры
+        let state = {
+            bananas: 0,
+            sahzams: 0,
+            bananaPerClick: 1,
+            sahzamPerClick: 1,
+            bananaPassive: 0,
+            sahzamPassive: 0
+        };
+
+        // База улучшений
+        const upgrades = [
+            { id: 'multiclick', name: 'Мульти-Клик 🍌', desc: 'Сила клика банана +1.', baseCost: 15, costMultiplier: 1.5, level: 0, action: () => { state.bananaPerClick += 1; } },
+            { id: 'autobanan', name: 'Банановая Обезьяна 🦧', desc: '+1 банан в сек.', baseCost: 100, costMultiplier: 1.6, level: 0, action: () => { state.bananaPassive += 1; } },
+            { id: 'sahzamboost', name: 'Сахзам Пресс 🧊', desc: 'Клик Сахзама +1.', baseCost: 250, costMultiplier: 1.8, level: 0, action: () => { state.sahzamPerClick += 1; } },
+            { id: 'banana_factory', name: 'Фабрика Бананов 🏭', desc: '+10 бананов/сек.', baseCost: 1000, costMultiplier: 1.6, level: 0, action: () => { state.bananaPassive += 10; } }
+        ];
+
+        const elBanana = document.getElementById('score-banana');
+        const elSahzam = document.getElementById('score-sahzam');
+        const elBananaCps = document.getElementById('banana-cps');
+        const elSahzamCps = document.getElementById('sahzam-cps');
+        const upgradesContainer = document.getElementById('upgrades-list');
+
+        function updateUI() {
+            elBanana.innerText = Math.floor(state.bananas);
+            elSahzam.innerText = Math.floor(state.sahzams);
+            elBananaCps.innerText = `+${state.bananaPassive}/сек`;
+            elSahzamCps.innerText = `+${state.sahzamPassive}/сек`;
+            renderShop();
+        }
+
+        // Переключение табов
+        const navGame = document.getElementById('nav-game');
+        const navShop = document.getElementById('nav-shop');
+        const tabGame = document.getElementById('tab-game');
+        const tabShop = document.getElementById('tab-shop');
+
+        navGame.addEventListener('click', () => {
+            tabGame.classList.add('active');
+            tabShop.classList.remove('active');
+            navGame.classList.add('active');
+            navShop.classList.remove('active');
+            if(tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        });
+
+        navShop.addEventListener('click', () => {
+            tabShop.classList.add('active');
+            tabGame.classList.remove('active');
+            navShop.classList.add('active');
+            navGame.classList.remove('active');
+            renderShop();
+            if(tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        });
+
+        function getCost(upg) {
+            return Math.floor(upg.baseCost * Math.pow(upg.costMultiplier, upg.level));
+        }
+
+        function renderShop() {
+            if (!tabShop.classList.contains('active')) return;
+            upgradesContainer.innerHTML = '';
+
+            upgrades.forEach(upg => {
+                const cost = getCost(upg);
+                const canBuy = state.bananas >= cost;
+
+                const card = document.createElement('div');
+                card.className = `upgrade-card ${canBuy ? '' : 'disabled'}`;
+                card.innerHTML = `
+                    <div class="upgrade-info">
+                        <div class="upgrade-name">${upg.name}</div>
+                        <div class="upgrade-desc">${upg.desc}</div>
+                        <div class="upgrade-lvl">Уровень: ${upg.level}</div>
+                    </div>
+                    <button class="upgrade-buy-btn">🍌 ${cost}</button>
+                `;
+
+                // Обработчик покупки
+                if (canBuy) {
+                    card.querySelector('.upgrade-buy-btn').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        state.bananas -= cost;
+                        upg.level++;
+                        upg.action();
+                        updateUI();
+                        if(tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+                    });
+                }
+
+                upgradesContainer.appendChild(card);
+            });
+        }
+
+        // Автокликер (раз в секунду)
+        setInterval(() => {
+            state.bananas += state.bananaPassive;
+            state.sahzams += state.sahzamPassive;
+            updateUI();
+        }, 1000);
+
+        // --- ГЕНЕРАЦИЯ ЛЕТАЮЩИХ СЛОВ И БАНАНОВ ---
+        const pool = ["что такое банан?", "что такое сахзам?", "винный лоботоми", "RW", "блинная крутая", "6-7", "🍌"];
+
+        function spawnFloatingElement() {
+            const el = document.createElement('div');
+            el.className = 'floating-text';
+            
+            const content = pool[Math.floor(Math.random() * pool.length)];
+            el.innerText = content;
+
+            // Настройка внешнего вида
+            if (content === "🍌") {
+                el.style.fontSize = (Math.random() * 1.5 + 1.5) + 'rem';
+            } else {
+                el.style.fontSize = (Math.random() * 0.3 + 0.85) + 'rem';
+            }
+
+            el.style.left = Math.random() * 85 + 'vw';
+            const duration = Math.random() * 6 + 7; // От 7 до 13 секунд
+            el.style.animationDuration = duration + 's';
+
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), duration * 1000);
+        }
+
+        // Спавним элементы
+        setInterval(spawnFloatingElement, 1800);
+        for(let i=0; i<5; i++) { spawnFloatingElement(); }
+
+        // Эффекты при нажатии кнопки
+        function showClickValue(e, text, color) {
+            const rect = e.target.getBoundingClientRect();
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            
+            const div = document.createElement('div');
+            div.className = 'click-effect';
+            div.innerText = text;
+            div.style.color = color;
+            div.style.left = x + 'px';
+            div.style.top = y + 'px';
+            
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 600);
+        }
+
+        document.getElementById('btn-banana').addEventListener('pointerdown', (e) => {
+            state.bananas += state.bananaPerClick;
+            updateUI();
+            showClickValue(e, `+${state.bananaPerClick}`, 'var(--yellow)');
+            if(tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        });
+
+        document.getElementById('btn-sahzam').addEventListener('pointerdown', (e) => {
+            state.sahzams += state.sahzamPerClick;
+            updateUI();
+            showClickValue(e, `+${state.sahzamPerClick}`, 'var(--cyan)');
+            if(tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        });
+
+        updateUI();
+    </script>
+</body>
+</html>
